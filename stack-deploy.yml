@@ -1,0 +1,130 @@
+version: "3.9"
+
+services:
+
+  backend:
+    image: vector4161/todo-app-backend-prod:2.0
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+    environment:
+      PORT: 3000
+      FRONTEND_URL: http://localhost:8080
+      POSTGRES_URL: /run/secrets/postgres_connection
+    secrets:
+      - postgres_connection
+    ports:
+      - target: 3000
+        published: 3000
+        protocol: tcp
+        mode: host
+    networks:
+      - frontend-backend-net
+      - internal-services-net
+    depends_on:
+      - postgres-db
+
+  frontend:
+    image: vector4161/todo-app-frontend-prod:2.0
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      labels:
+        - "traefik.enable=true"
+    environment:
+      VITE_API_URL: http://localhost:3000
+    ports:
+      - target: 80
+        published: 8080
+        protocol: tcp
+        mode: host
+    networks:
+      - frontend-backend-net
+    depends_on:
+      - backend
+
+  postgres-db:
+    image: postgres:15.3-alpine
+    environment:
+      POSTGRES_USER: /run/secrets/postgres_user
+      POSTGRES_PASSWORD: /run/secrets/postgres_password
+      POSTGRES_DB: /run/secrets/postgres_database
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+    secrets:
+      - postgres_user
+      - postgres_password
+      - postgres_database
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal-services-net
+
+  pgadmin:
+    image: dpage/pgadmin4:8.4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: /run/secrets/pgadmin_user
+      PGADMIN_DEFAULT_PASSWORD: /run/secrets/pgadmin_password
+    deploy:
+      replicas: 1
+    secrets:
+      - pgadmin_user
+      - pgadmin_password
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host
+    volumes:
+      - pg_admin:/var/lib/pgadmin
+    networks:
+      - internal-services-net
+    depends_on:
+      - postgres-db
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+    volumes:
+      - uptime_kuma_data:/app/data
+    ports:
+      - target: 3001
+        published: 3001
+        protocol: tcp
+        mode: host
+    networks:
+      - internal-services-net
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  pg_admin:
+  uptime_kuma_data:
+
+networks:
+  frontend-backend-net:
+    driver: overlay
+  internal-services-net:
+    driver: overlay
+
+secrets:
+  postgres_connection:
+    external: true
+  postgres_user:
+    external: true
+  postgres_password:
+    external: true
+  postgres_database:
+    external: true
+  pgadmin_user:
+    external: true
+  pgadmin_password:
+    external: true

@@ -1,0 +1,81 @@
+version: "3.9"
+
+services:
+  backend:
+    build: ./backend
+    image: vector4161/todo-app-backend-prod:1.0
+    container_name: backend-todo
+    restart: always
+    env_file: 
+      - ./backend/.env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres-db
+    networks:
+      - frontend-backend-net
+      - internal-services-net
+
+  frontend:
+    build: ./frontend
+    image: vector4161/todo-app-frontend-prod:1.0
+    container_name: frontend-todo
+    restart: always
+    env_file:
+      - ./frontend/.env
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - frontend-backend-net
+
+  postgres-db:
+    image: postgres:15.3-alpine
+    container_name: postgres-todo
+    restart: always
+    env_file:
+      - ./postgres/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal-services-net
+
+  pgadmin:
+    image: dpage/pgadmin4:8.4
+    env_file:
+      - ./pgadmin/.env
+    ports:
+      - "80:80"
+    volumes:
+      - pg_admin:/var/lib/pgadmin
+    depends_on:
+      - postgres-db
+    networks:
+      - internal-services-net
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    restart: always
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks:
+      - internal-services-net
+
+volumes:
+  postgres_data:
+  pg_admin:
+  uptime_kuma_data:
+
+networks:
+  frontend-backend-net:
+  internal-services-net:
+
+
